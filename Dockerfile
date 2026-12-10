@@ -17,36 +17,37 @@ ARG SRCIMG_ORG=redhat
 ARG SRCIMG_IMG=ubi9
 ARG SRCIMG_TAG=latest
 
-#docker pull redhat/ubi9:latest-source
-
 FROM $SRCIMG_REG/$SRCIMG_ORG/$SRCIMG_IMG:$SRCIMG_TAG
 
+# path to the certificates as used in the original deployment
+ARG CERT_PATH=/etc/ktailor/certs
+
+# dump the requests to logs as received from controlplane
+ARG DUMP_REQS=false
+
+# python settings, log unbuffered
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+# run as root for setup
 USER 0
 
-# If your base image is ubi-minimal, then replace 'dnf' by 'microdnf'
-ENV DNF=dnf
+# if using ubi-minimal, replace 'dnf' by 'microdnf'
+RUN dnf install -y python3 && \
+    dnf clean all
 
-# install python
-RUN $DNF install -y nginx python3  \
- && $DNF clean all
-
-# copy files into image
+# copy application code to /app
 WORKDIR /app
-COPY nginx.conf    /etc/nginx/nginx.conf
-COPY webhook.py    /app/webhook.py
-COPY entrypoint.sh /app/entrypoint.sh
+COPY webhook.py /app/webhook.py
 
-# create (tmp) folders, set file permissions
-RUN chmod +x /app/entrypoint.sh && \
-    mkdir -p /tmp/nginx /var/lib/nginx/tmp /var/log/nginx && \
-    ln -sf /dev/stderr /var/log/nginx/error.log && \
-    ln -sf /dev/stdout /var/log/nginx/access.log && \
-    chgrp -R 0 /app /etc/nginx /var/lib/nginx /var/log/nginx /tmp/nginx && \
-    chmod -R g=u /app /etc/nginx /var/lib/nginx /var/log/nginx /tmp/nginx
+# write env/build-ARGs to /app/config.json (CERT_PATH, DUMP_REQS)
+RUN python3 -c 'import json, os; json.dump({"cert_path": os.environ["CERT_PATH"], "dump_reqs": os.environ["DUMP_REQS"].strip().lower() in ("true", "1", "yes")}, open("/app/config.json", "w"))' && \
+    chmod 555 /app /app/webhook.py && \
+    chmod 444 /app/config.json
 
 EXPOSE 8443
 
 USER 1001
 
-CMD ["/app/entrypoint.sh"]
+CMD ["python3", "/app/webhook.py"]
 
