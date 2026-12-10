@@ -9,3 +9,4 @@ The original motivation was that we needed a dummy webhook as a “stand-in”
 to develop scripts, processes, etc., related to the actual webhook.
 
 
+![stand-in dummy admission webhook](img/Dummy-Admission-Webhook.jpeg)
