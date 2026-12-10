@@ -37,10 +37,12 @@ COPY webhook.py    /app/webhook.py
 COPY entrypoint.sh /app/entrypoint.sh
 
 # create (tmp) folders, set file permissions
-RUN chmod +x /app/entrypoint.sh  \
- && mkdir -p                     /var/lib/nginx/tmp /var/log/nginx /tmp/nginx	\
- && chgrp -R 0   /app /etc/nginx /var/lib/nginx     /var/log/nginx /tmp/nginx	\
- && chmod -R g=u /app /etc/nginx /var/lib/nginx     /var/log/nginx /tmp/nginx
+RUN chmod +x /app/entrypoint.sh && \
+    mkdir -p /tmp/nginx /var/lib/nginx/tmp /var/log/nginx && \
+    ln -sf /dev/stderr /var/log/nginx/error.log && \
+    ln -sf /dev/stdout /var/log/nginx/access.log && \
+    chgrp -R 0 /app /etc/nginx /var/lib/nginx /var/log/nginx /tmp/nginx && \
+    chmod -R g=u /app /etc/nginx /var/lib/nginx /var/log/nginx /tmp/nginx
 
 EXPOSE 8443
 
